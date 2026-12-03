@@ -1,0 +1,18 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> pick this repo.
+# Render asks for the values marked sync: false.
+services:
+  - type: web
+    name: quotation-automatic-pdf
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/session
+    envVars:
+      - key: DATABASE_URL # libsql://<db>-<org>.turso.io
+        sync: false
+      - key: DATABASE_AUTH_TOKEN # Turso database token
+        sync: false
+      - key: APP_PASSWORD # password to add, edit or delete library pictures
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true

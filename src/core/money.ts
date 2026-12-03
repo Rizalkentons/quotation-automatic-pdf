@@ -56,3 +56,10 @@ export function formatID(hundredths: number): string {
   const { sign, int, dec } = split(hundredths);
   return `${sign}${group(int, ".")},${dec}`;
 }
+
+/** Quantities without trailing zeros: 400 -> "4", 1250 -> "12.5", 120000 -> "1,200". */
+export function formatQty(hundredths: number): string {
+  const { sign, int, dec } = split(hundredths);
+  const fraction = dec.replace(/0+$/, "");
+  return `${sign}${group(int, ",")}${fraction ? `.${fraction}` : ""}`;
+}

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { formatID, formatUS, parseAmount } from "../money";
+import { formatID, formatQty, formatUS, parseAmount } from "../money";
 import { type ParsedQuotation, parseSapQuotation } from "../sap-parser";
 import { type LineItem, findPieceCount, toLineItems } from "../transform";
 import { SAP_SAMPLE, expected, hasSamples, readBytes, textPagesOf } from "./helpers";
@@ -16,6 +16,13 @@ describe("money", () => {
     expect(formatUS(12_345_600)).toBe("123,456.00");
     expect(formatID(123_456_789)).toBe("1.234.567,89");
     expect(formatUS(300)).toBe("3.00");
+  });
+  test("QTY without trailing zeros", () => {
+    expect(formatQty(400)).toBe("4");
+    expect(formatQty(1000)).toBe("10");
+    expect(formatQty(1260)).toBe("12.6");
+    expect(formatQty(1255)).toBe("12.55");
+    expect(formatQty(120_000)).toBe("1,200");
   });
 });
 

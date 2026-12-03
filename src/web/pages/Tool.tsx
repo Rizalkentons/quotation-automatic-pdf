@@ -1,6 +1,6 @@
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import { formatItemRanges } from "../../core/generate-pdf";
-import { formatID, formatUS } from "../../core/money";
+import { formatID, formatQty, formatUS } from "../../core/money";
 import { type Analysis, analyzeQuotation, outputFileName, renderQuotation } from "../../core/process";
 import { NotSapQuotationError } from "../../core/sap-parser";
 import { Card, Notice, PageHeader, buttonOutline, buttonPrimary } from "../components/ui";
@@ -192,7 +192,7 @@ function Result({ state, onReset }: { state: Extract<State, { step: "done" }>; o
                         </p>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                        {formatUS(item.qty)} {item.unit}
+                        {formatQty(item.qty)} {item.unit}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right">{formatUS(item.unitPrice)}</td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right">{formatID(item.total)}</td>

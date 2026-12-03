@@ -11,7 +11,7 @@
  *   from the SAP PDF as-is.
  */
 import { PDFDocument, type PDFFont, type PDFImage, type PDFPage, StandardFonts, rgb } from "pdf-lib";
-import { formatID, formatUS } from "./money";
+import { formatID, formatQty, formatUS } from "./money";
 import { embedPageBand } from "./pdf-band";
 import type { ParsedQuotation } from "./sap-parser";
 import type { LineItem } from "./transform";
@@ -212,7 +212,7 @@ export async function buildQuotationPdf(
     const first = top + ROW_PAD + BODY_SIZE * 0.85;
     c.textCenter(String(item.no), COL.left, COL.no, first, bold, BODY_SIZE);
     lines.forEach((line, i) => c.text(line, COL.no + 3.5, first + i * LINE_HEIGHT, bold, BODY_SIZE));
-    c.textRight(formatUS(item.qty), COL.qty - 3, first, bold, BODY_SIZE);
+    c.textRight(formatQty(item.qty), COL.qty - 3, first, bold, BODY_SIZE);
     c.text(item.unit, COL.qty + 2.5, first, bold, BODY_SIZE);
     c.textRight(formatUS(item.unitPrice), COL.price - 3, first, bold, BODY_SIZE);
     c.textRight(formatID(item.total), COL.right - 3, first, bold, BODY_SIZE);

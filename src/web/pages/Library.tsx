@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Card, Notice, PageHeader, buttonOutline, buttonPrimary, inputClass } from "../components/ui";
-import { type Picture, type Session, api, toPdfFriendlyImage } from "../lib/api";
+import { type Picture, type Session, api, prepareImage } from "../lib/api";
 
 export function Library() {
   const [pictures, setPictures] = useState<Picture[] | null>(null);
@@ -138,7 +138,7 @@ function PictureForm({ picture, onCancel, onSaved }: { picture?: Picture; onCanc
       const form = new FormData();
       form.set("label", label);
       form.set("keywords", keywords);
-      if (file) form.set("image", await toPdfFriendlyImage(file));
+      if (file) form.set("image", await prepareImage(file));
       if (picture) await api.updatePicture(picture.id, form);
       else await api.createPicture(form);
       onSaved();
@@ -152,12 +152,12 @@ function PictureForm({ picture, onCancel, onSaved }: { picture?: Picture; onCanc
   return (
     <Card className="p-6">
       <form onSubmit={submit} className="grid gap-6 md:grid-cols-[220px_1fr]">
-        <label className="flex h-44 cursor-pointer items-center justify-center rounded-[var(--radius)] border border-dashed border-border bg-white p-3 text-center text-sm text-muted-foreground hover:border-foreground">
-          {preview ? <img src={preview} alt="" className="max-h-full max-w-full object-contain" /> : "Pilih gambar"}
+        <label className="relative flex h-44 cursor-pointer items-center justify-center rounded-[var(--radius)] border border-dashed border-border bg-white p-3 text-center text-sm text-muted-foreground hover:border-foreground">
+          {preview ? <img src={preview} alt="" className="max-h-full max-w-full object-contain" /> : "Ketuk untuk pilih gambar"}
           <input
             type="file"
             accept="image/*"
-            className="hidden"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
         </label>
@@ -219,7 +219,14 @@ function LoginCard({ onDone }: { onDone: (s: Session) => void }) {
           }
         }}
       >
-        <input type="password" className={inputClass} value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input
+          type="password"
+          aria-label="Password"
+          autoComplete="current-password"
+          className={inputClass}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
         <button type="submit" className={buttonPrimary}>
           Masuk
         </button>

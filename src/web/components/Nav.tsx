@@ -33,6 +33,14 @@ export function Nav() {
           Mulai proses
         </Link>
       </nav>
+      {/* Phones: the same links in a second row. */}
+      <div className="mx-auto flex max-w-7xl gap-6 overflow-x-auto px-6 pb-3 text-sm text-muted-foreground md:hidden">
+        {links.slice(1).map((l) => (
+          <Link key={l.href} href={l.href} className={l.href === path ? "text-foreground" : ""}>
+            {l.label}
+          </Link>
+        ))}
+      </div>
     </header>
   );
 }

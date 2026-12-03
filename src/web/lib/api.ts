@@ -40,24 +40,45 @@ export async function loadImage(url: string): Promise<{ bytes: Uint8Array; mimeT
   return { bytes: new Uint8Array(await res.arrayBuffer()), mimeType: res.headers.get("content-type") ?? "image/png" };
 }
 
+const MAX_SIDE = 1600; // px; the PDF shows pictures about 300 pt wide, so this is plenty
+const KEEP_AS_IS_BYTES = 1024 * 1024;
+
 /**
- * PDFs can only embed PNG and JPEG, so any other picture (WEBP, GIF, ...)
- * is redrawn as a PNG in the browser before it is uploaded.
+ * Makes any picture fit for the library before upload:
+ * - PDFs only embed PNG and JPEG, so other formats (WEBP, HEIC, GIF...) are redrawn;
+ * - phone photos (often 3-12 MB, larger than the server's 5 MB limit) are scaled
+ *   down to MAX_SIDE and saved as PNG, or as JPEG when the PNG would be large.
+ * Small PNG/JPEG files are uploaded unchanged.
  */
-export async function toPdfFriendlyImage(file: File): Promise<File> {
-  if (file.type === "image/png" || file.type === "image/jpeg") return file;
+export async function prepareImage(file: File): Promise<File> {
+  const isPdfFriendly = file.type === "image/png" || file.type === "image/jpeg";
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
-    await img.decode();
+    try {
+      await img.decode();
+    } catch {
+      throw new Error("Gambar ini tidak bisa dibaca browser. Pilih file JPG atau PNG, atau screenshot gambarnya.");
+    }
+    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    if (isPdfFriendly && scale === 1 && file.size <= KEEP_AS_IS_BYTES) return file;
+
     const canvas = document.createElement("canvas");
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    canvas.getContext("2d")!.drawImage(img, 0, 0);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#fff"; // transparent areas become white, not black, in a JPEG
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    const encode = (type: string, quality?: number) =>
+      new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+    let blob = await encode("image/png");
+    if (!blob || blob.size > KEEP_AS_IS_BYTES) blob = (await encode("image/jpeg", 0.9)) ?? blob;
     if (!blob) throw new Error("Gambar tidak bisa dikonversi.");
-    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".png", { type: "image/png" });
+    const ext = blob.type === "image/png" ? ".png" : ".jpg";
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ext, { type: blob.type });
   } finally {
     URL.revokeObjectURL(url);
   }

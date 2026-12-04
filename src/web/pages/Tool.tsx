@@ -6,12 +6,13 @@ import { NotSapQuotationError } from "../../core/sap-parser";
 import { Card, Notice, PageHeader, buttonOutline, buttonPrimary } from "../components/ui";
 import { type Picture, api, loadImage } from "../lib/api";
 import { readTextPages } from "../lib/pdf";
+import { forgetPreview, previewUrl } from "../lib/preview";
 import { Link } from "../router";
 
 type State =
   | { step: "idle" }
   | { step: "working"; message: string; fileName: string }
-  | { step: "done"; fileName: string; analysis: Analysis; pictures: Picture[]; pdfUrl: string; outputName: string }
+  | { step: "done"; fileName: string; analysis: Analysis; pictures: Picture[]; pdfUrl: string; previewSrc: string; outputName: string }
   | { step: "error"; message: string };
 
 export function Tool() {
@@ -20,10 +21,12 @@ export function Tool() {
   const input = useRef<HTMLInputElement>(null);
 
   // Free the previous preview when a new one replaces it.
-  const pdfUrl = state.step === "done" ? state.pdfUrl : null;
+  const done = state.step === "done" ? state : null;
   useEffect(() => () => {
-    if (pdfUrl) URL.revokeObjectURL(pdfUrl);
-  }, [pdfUrl]);
+    if (!done) return;
+    URL.revokeObjectURL(done.pdfUrl);
+    forgetPreview(done.previewSrc);
+  }, [done]);
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
@@ -44,7 +47,9 @@ export function Tool() {
       const byId = new Map(pictures.map((p) => [p.id, p]));
       const pdf = await renderQuotation(bytes, analysis, (id) => loadImage(byId.get(id)!.imageUrl));
       const url = URL.createObjectURL(new Blob([pdf.slice()], { type: "application/pdf" }));
-      setState({ step: "done", fileName: file.name, analysis, pictures, pdfUrl: url, outputName: outputFileName(analysis.parsed) });
+      const outputName = outputFileName(analysis.parsed);
+      const preview = await previewUrl(pdf, outputName, url);
+      setState({ step: "done", fileName: file.name, analysis, pictures, pdfUrl: url, previewSrc: preview, outputName });
     } catch (err) {
       const message =
         err instanceof NotSapQuotationError
@@ -113,7 +118,7 @@ export function Tool() {
 }
 
 function Result({ state, onReset }: { state: Extract<State, { step: "done" }>; onReset: () => void }) {
-  const { analysis, pictures, pdfUrl, outputName } = state;
+  const { analysis, pictures, pdfUrl, previewSrc, outputName } = state;
   const { parsed, items, matches, plan, warnings } = analysis;
   const byId = new Map(pictures.map((p) => [p.id, p]));
   const unmatched = items.filter((_, i) => !matches[i]).length;
@@ -216,7 +221,7 @@ function Result({ state, onReset }: { state: Extract<State, { step: "done" }>; o
 
       <div className="lg:sticky lg:top-24 lg:self-start">
         <Card className="overflow-hidden">
-          <iframe title="Preview quotation" src={`${pdfUrl}#view=FitH`} className="h-[82vh] w-full" />
+          <iframe title="Preview quotation" src={`${previewSrc}#view=FitH`} className="h-[82vh] w-full" />
         </Card>
       </div>
     </div>

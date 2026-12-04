@@ -31,6 +31,11 @@ const server = serve({
       new Response(Bun.file(pdfWorker), {
         headers: { "content-type": "text/javascript", "cache-control": "public, max-age=86400" },
       }),
+    // Serves the quotation preview under its file name (see src/web/lib/preview.ts).
+    "/preview-sw.js": () =>
+      new Response(Bun.file(`${import.meta.dir}/web/preview-sw.js`), {
+        headers: { "content-type": "text/javascript", "cache-control": "no-cache" },
+      }),
 
     // Everything else is the React app (landing page, tool, library).
     "/*": index,

@@ -13,6 +13,7 @@
  * same SAP template, this parser keys on that template's labels and column
  * positions rather than trying to detect arbitrary tables.
  */
+import { parseAmount } from "./money";
 import type { TextItem, TextPage } from "./pdf-text";
 
 export interface SourceComponent {
@@ -129,18 +130,26 @@ export function parseSapQuotation(pages: TextPage[]): ParsedQuotation {
   const warnings: string[] = [];
   const groups: SourceGroup[] = [];
   const totals: TotalRow[] = [];
+  const footer = findFooter(pages);
   let columns: Columns | null = null;
   let headerClipBottom = 0;
   let mode: "before" | "items" | "totals" | "after" = "before";
   let current: SourceGroup | null = null;
 
   const closeGroup = () => {
-    if (current) groups.push(current);
+    if (current && (current.components.length > 0 || current.subtotalText !== null)) {
+      groups.push(current);
+    }
     current = null;
   };
 
   pages.forEach((page, pageIndex) => {
     if (mode === "after") return;
+    if (footer && pageIndex > footer.page) {
+      closeGroup();
+      mode = "after";
+      return;
+    }
     const rows = toRows(page.items);
     const headerIndex = rows.findIndex(isTableHeaderRow);
 
@@ -160,6 +169,14 @@ export function parseSapQuotation(pages: TextPage[]): ParsedQuotation {
     const bodyRows = headerIndex >= 0 ? rows.slice(headerIndex + 1) : rows;
     for (const row of bodyRows) {
       if (mode === "after") break;
+      if (
+        (footer && pageIndex === footer.page && row.y >= footer.top) ||
+        row.items.some((i) => /^(sales employee|pembayaran atas nama\b)/i.test(i.str))
+      ) {
+        closeGroup();
+        mode = "after";
+        break;
+      }
       const cells = cellsOf(row, cols);
 
       if (mode === "items") {
@@ -172,7 +189,13 @@ export function parseSapQuotation(pages: TextPage[]): ParsedQuotation {
           closeGroup();
           continue;
         }
-        if (/^total$/i.test(cells.price)) {
+        const summaryLabel =
+          !/^\d+$/.test(cells.no) && !cells.qty ? [cells.unit, cells.price].filter(Boolean).join(" ").trim() : "";
+        if (
+          /^total$/i.test(cells.price) ||
+          (parseAmount(cells.total) !== null &&
+            /^(total(\s+before\s+\w+)?|dpp(\s+nilai\s+lain)?|ppn(\s+\d+%?)?|grand\s*total)\s*:?$/i.test(summaryLabel))
+        ) {
           closeGroup();
           mode = "totals";
           // fall through: this row is the first totals row
@@ -206,9 +229,10 @@ export function parseSapQuotation(pages: TextPage[]): ParsedQuotation {
       if (mode === "totals") {
         // Only the right-hand box matters here; text on the left at the same
         // height (e.g. internal "REV" cutting notes) is deliberately ignored.
-        if (cells.price && cells.total) {
-          totals.push({ label: cells.price, value: cells.total });
-          if (/grand\s*total/i.test(cells.price)) mode = "after";
+        const label = [cells.unit, cells.price].filter(Boolean).join(" ").trim();
+        if (label && cells.total) {
+          totals.push({ label, value: cells.total });
+          if (/grand\s*total/i.test(label)) mode = "after";
         }
       }
     }
@@ -227,7 +251,7 @@ export function parseSapQuotation(pages: TextPage[]): ParsedQuotation {
     pageWidth: first.width,
     pageHeight: first.height,
     headerClipBottom,
-    footer: findFooter(pages),
+    footer,
     groups,
     totals,
     quotationNo: findQuotationNo(first),

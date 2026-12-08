@@ -6,13 +6,12 @@ import { NotSapQuotationError } from "../../core/sap-parser";
 import { Card, Notice, PageHeader, buttonOutline, buttonPrimary } from "../components/ui";
 import { type Picture, api, loadImage } from "../lib/api";
 import { readTextPages } from "../lib/pdf";
-import { forgetPreview, previewUrl } from "../lib/preview";
 import { Link } from "../router";
 
 type State =
   | { step: "idle" }
   | { step: "working"; message: string; fileName: string }
-  | { step: "done"; fileName: string; analysis: Analysis; pictures: Picture[]; pdfUrl: string; previewSrc: string; outputName: string }
+  | { step: "done"; fileName: string; analysis: Analysis; pictures: Picture[]; pdfUrl: string; outputName: string }
   | { step: "error"; message: string };
 
 export function Tool() {
@@ -20,13 +19,23 @@ export function Tool() {
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
+  // Remove the old /preview/ service worker if a browser still has it registered.
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      void navigator.serviceWorker.getRegistrations().then((regs) => {
+        for (const reg of regs) {
+          if (new URL(reg.scope).pathname.startsWith("/preview/")) void reg.unregister();
+        }
+      });
+    }
+    if ("caches" in window) void caches.delete("quotation-preview");
+  }, []);
+
   // Free the previous preview when a new one replaces it.
-  const done = state.step === "done" ? state : null;
+  const pdfUrl = state.step === "done" ? state.pdfUrl : null;
   useEffect(() => () => {
-    if (!done) return;
-    URL.revokeObjectURL(done.pdfUrl);
-    forgetPreview(done.previewSrc);
-  }, [done]);
+    if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+  }, [pdfUrl]);
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
@@ -48,8 +57,7 @@ export function Tool() {
       const pdf = await renderQuotation(bytes, analysis, (id) => loadImage(byId.get(id)!.imageUrl));
       const url = URL.createObjectURL(new Blob([pdf.slice()], { type: "application/pdf" }));
       const outputName = outputFileName(analysis.parsed);
-      const preview = await previewUrl(pdf, outputName, url);
-      setState({ step: "done", fileName: file.name, analysis, pictures, pdfUrl: url, previewSrc: preview, outputName });
+      setState({ step: "done", fileName: file.name, analysis, pictures, pdfUrl: url, outputName });
     } catch (err) {
       const message =
         err instanceof NotSapQuotationError
@@ -118,7 +126,7 @@ export function Tool() {
 }
 
 function Result({ state, onReset }: { state: Extract<State, { step: "done" }>; onReset: () => void }) {
-  const { analysis, pictures, pdfUrl, previewSrc, outputName } = state;
+  const { analysis, pictures, pdfUrl, outputName } = state;
   const { parsed, items, matches, plan, warnings } = analysis;
   const byId = new Map(pictures.map((p) => [p.id, p]));
   const unmatched = items.filter((_, i) => !matches[i]).length;
@@ -221,7 +229,17 @@ function Result({ state, onReset }: { state: Extract<State, { step: "done" }>; o
 
       <div className="lg:sticky lg:top-24 lg:self-start">
         <Card className="overflow-hidden">
-          <iframe title="Preview quotation" src={`${previewSrc}#view=FitH`} className="h-[82vh] w-full" />
+          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
+            <span className="truncate font-mono text-xs text-muted-foreground">{outputName}</span>
+            <a
+              href={pdfUrl}
+              download={outputName}
+              className="shrink-0 rounded-full bg-foreground px-3.5 py-1 text-xs text-background transition-opacity hover:opacity-85"
+            >
+              Download PDF
+            </a>
+          </div>
+          <iframe title="Preview quotation" src={`${pdfUrl}#toolbar=0&view=FitH`} className="h-[82vh] w-full" />
         </Card>
       </div>
     </div>

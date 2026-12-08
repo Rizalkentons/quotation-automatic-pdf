@@ -31,11 +31,9 @@ const server = serve({
       new Response(Bun.file(pdfWorker), {
         headers: { "content-type": "text/javascript", "cache-control": "public, max-age=86400" },
       }),
-    // Serves the quotation preview under its file name (see src/web/lib/preview.ts).
-    "/preview-sw.js": () =>
-      new Response(Bun.file(`${import.meta.dir}/web/preview-sw.js`), {
-        headers: { "content-type": "text/javascript", "cache-control": "no-cache" },
-      }),
+    // Clean up old preview service workers and ensure /preview/* never falls through to index.html.
+    "/preview-sw.js": () => new Response("Gone", { status: 410 }),
+    "/preview/*": () => new Response("Not found", { status: 404 }),
 
     // Everything else is the React app (landing page, tool, library).
     "/*": index,
